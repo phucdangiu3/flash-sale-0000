@@ -1,0 +1,30 @@
+services:
+  spark:
+    build:
+      context: ./spark
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP: kafka:29092
+      SPARK_LOCAL_IP: 127.0.0.1
+      PYSPARK_PYTHON: python3
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./outputs/kafka:/input:ro
+      - ./outputs/spark:/reports
+      - spark-state:/opt/spark/replays
+    entrypoint: ["/usr/bin/tini", "--", "/opt/spark/bin/spark-submit"]
+    command:
+      - --master
+      - local[2]
+      - --driver-memory
+      - 1536m
+      - --conf
+      - spark.ui.enabled=false
+      - --conf
+      - spark.ui.showConsoleProgress=false
+      - /opt/spark/app/stream_sale.py
+
+volumes:
+  spark-state: {}
