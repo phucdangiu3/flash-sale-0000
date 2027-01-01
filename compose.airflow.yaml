@@ -1,0 +1,84 @@
+# Merge after compose.yaml and compose.spark.yaml. Keep the existing project name.
+services:
+  airflow-meta:
+    image: postgres:17-bookworm
+    env_file: [.env.airflow-meta]
+    environment:
+      POSTGRES_USER: airflow_meta
+      POSTGRES_DB: airflow_meta
+    command: ["postgres", "-c", "shared_buffers=32MB"]
+    networks: [metadata]
+    volumes:
+      - airflow-meta-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "airflow_meta", "-d", "airflow_meta"]
+      start_period: 10s
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  airflow:
+    depends_on:
+      airflow-meta:
+        condition: service_healthy
+    env_file: [.env.airflow-meta]
+    build:
+      context: ./orchestration
+      additional_contexts:
+        sparkengine: service:spark
+    user: "185:0"
+    ports:
+      - "127.0.0.1:18080:8080"
+    networks: [default, serving, metadata]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_POOL_SIZE: "3"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_MAX_OVERFLOW: "3"
+      AIRFLOW_HOME: /opt/airflow/state
+      AIRFLOW__CORE__DAGS_FOLDER: /project/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "1"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: flash:admin
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://127.0.0.1:8080/execution/
+      AIRFLOW__API__WORKERS: "1"
+      AIRFLOW__API__HOST: 0.0.0.0
+      AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "10"
+      NO_PROXY: localhost,127.0.0.1,postgres,kafka,airflow-meta
+      no_proxy: localhost,127.0.0.1,postgres,kafka,airflow-meta
+      SALE_IN_DOCKER: "1"
+      REPLAY_INPUT: /project/outputs/kafka
+      REPLAY_REPORTS: /project/outputs/spark
+      GOLD_OUTPUT: /project/outputs/gold
+      PYSPARK_PYTHON: /opt/sale/bin/python
+      SPARK_LOCAL_IP: 127.0.0.1
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - airflow-pg-state:/opt/airflow/state
+      - spark-state:/opt/spark/replays
+      - ./dags:/project/dags:ro
+      - ./scripts:/project/scripts:ro
+      - ./spark:/project/spark:ro
+      - ./sql:/project/sql:ro
+      - ./data:/project/data:ro
+      - ./outputs:/project/outputs
+      - ./.env.serving-admin:/project/.env.serving-admin:ro
+      - ./.env.serving-reader:/project/.env.serving-reader:ro
+      - ./.env.airflow.json:/project/ui.json:ro
+    command:
+      - bash
+      - -ec
+      - |
+        cp /project/ui.json /opt/airflow/state/simple_auth_manager_passwords.json.generated
+        export AIRFLOW__API_AUTH__JWT_SECRET="$$(python -c 'import secrets; print(secrets.token_hex(32))')"
+        exec airflow standalone
+    stop_grace_period: 45s
+networks:
+  metadata:
+    internal: true
+  serving:
+    external: true
+    name: flash-sale-serving_default
+volumes:
+  airflow-pg-state: {}
+  airflow-meta-data: {}

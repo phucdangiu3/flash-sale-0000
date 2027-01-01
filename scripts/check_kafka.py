@@ -2,11 +2,12 @@
 import argparse
 import hashlib
 import json
+import os
 import time
 
 from generate_events import ROOT, reconcile
 
-BROKER = "127.0.0.1:19092"
+BROKER = "kafka:29092" if os.getenv("SALE_IN_DOCKER") == "1" else "127.0.0.1:19092"
 CLUSTER = "bEn0QEwDQOG1iz3-Ob_J2w"
 MAIN = "flash-sale-events-v1"
 SMOKE = "flash-sale-smoke-v1"

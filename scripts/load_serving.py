@@ -72,7 +72,8 @@ def snapshot():
 
 
 def connect(user, password):
-    return psycopg.connect(host="127.0.0.1", port=55432, dbname="flash_sale", user=user,
+    host, port = ("postgres", 5432) if os.getenv("SALE_IN_DOCKER") == "1" else ("127.0.0.1", 55432)
+    return psycopg.connect(host=host, port=port, dbname="flash_sale", user=user,
                            password=password, connect_timeout=10, row_factory=dict_row,
                            application_name="flash_sale_serving")
 
