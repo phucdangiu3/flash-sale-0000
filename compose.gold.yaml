@@ -1,0 +1,18 @@
+# Merge after compose.yaml and compose.spark.yaml. Reuse the step 6 image.
+services:
+  spark:
+    volumes:
+      - spark-state:/opt/spark/replays:ro
+      - ./outputs/spark:/reports:ro
+      - ./outputs/gold:/gold
+      - ./spark:/opt/spark/app:ro
+    command:
+      - --master
+      - local[2]
+      - --driver-memory
+      - 1536m
+      - --conf
+      - spark.ui.enabled=false
+      - --conf
+      - spark.ui.showConsoleProgress=false
+      - /opt/spark/app/build_gold.py
