@@ -1,0 +1,22 @@
+name: flash-sale-serving
+services:
+  postgres:
+    image: postgres:17-bookworm
+    env_file:
+      - .env.serving-admin
+    environment:
+      POSTGRES_DB: flash_sale
+      POSTGRES_USER: postgres
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - serving-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "flash_sale"]
+      start_period: 10s
+      interval: 3s
+      timeout: 5s
+      retries: 30
+volumes:
+  serving-data: {}
