@@ -1,0 +1,21 @@
+groups:
+  - name: flash-sale
+    rules:
+      - alert: FlashExporterUnavailable
+        expr: up{job="flash-sale"} == 0 or absent(up{job="flash-sale"})
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot collect flash sale metrics."
+      - alert: FlashDependencyDown
+        expr: flash_service_ok == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} failed its live check for one minute."
+      - alert: FlashAuditMismatch
+        expr: flash_audit_ok == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Check the latest integration report, Kafka manifest and serving overview."

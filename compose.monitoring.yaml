@@ -1,0 +1,55 @@
+name: flash-sale-monitoring
+services:
+  sale-exporter:
+    build: ./monitoring
+    restart: unless-stopped
+    mem_limit: 128m
+    networks: [default, pipeline, serving]
+    volumes:
+      - ./outputs/quality:/reports:ro
+      - ./outputs/kafka:/kafka:ro
+      - ./.env.serving-reader:/reader:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    mem_limit: 320m
+    ports: ["127.0.0.1:19090:9090"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+      - --storage.tsdb.retention.size=250MB
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - metrics:/prometheus
+  grafana:
+    image: grafana/grafana:12.4.18
+    restart: unless-stopped
+    mem_limit: 384m
+    ports: ["127.0.0.1:13000:3000"]
+    env_file: [.env.grafana]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/flash.json
+    volumes:
+      - ./monitoring/grafana:/etc/grafana/provisioning:ro
+      - ./monitoring/flash.json:/dashboards/flash.json:ro
+      - dashboard:/var/lib/grafana
+volumes:
+  metrics: {}
+  dashboard: {}
+networks:
+  pipeline:
+    external: true
+    name: flash-sale-0000_default
+  serving:
+    external: true
+    name: flash-sale-serving_default

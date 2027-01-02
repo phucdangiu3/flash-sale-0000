@@ -1,0 +1,35 @@
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="flash-sale"}'
+        values: '1+0x8'
+      - series: 'flash_service_ok{service="scheduler"}'
+        values: '0+0x8'
+      - series: 'flash_audit_ok'
+        values: '0+0x8'
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: FlashDependencyDown
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: FlashDependencyDown
+        exp_alerts:
+          - exp_labels: {service: scheduler, severity: critical}
+            exp_annotations: {summary: "scheduler failed its live check for one minute."}
+      - eval_time: 1m
+        alertname: FlashAuditMismatch
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Check the latest integration report, Kafka manifest and serving overview."}
+  - interval: 15s
+    input_series:
+      - series: 'up{job="flash-sale"}'
+        values: '0+0x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FlashExporterUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical, job: flash-sale}
+            exp_annotations: {summary: "Prometheus cannot collect flash sale metrics."}
